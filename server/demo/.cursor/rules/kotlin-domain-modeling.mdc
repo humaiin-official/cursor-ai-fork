@@ -1,0 +1,152 @@
+---
+description: "Kotlin 도메인 모델링을 위한 핵심 가이드라인. Money 타입 처리, Value Class 설계, BigDecimal 연산 등 자주 발생하는 문제와 해결책을 포함한 실무 중심의 구현 가이드"
+alwaysApply: false
+---
+
+# Kotlin 도메인 모델링 가이드라인
+
+## 🎯 핵심 원칙
+
+### 1. 기존 코드 패턴 분석 우선
+- **새로운 도메인 모델 구현 전에 기존 코드 패턴을 반드시 분석**
+- Money, EntityId 등 기존 값 객체의 생성자, 팩토리 메서드 패턴 확인
+- 일관성 있는 네이밍 컨벤션과 구조 유지
+
+### 2. 의존성 기반 구현 순서
+```
+1. 기본 값 객체 (ID, Enum, ValueObject)
+2. 복합 값 객체 (Policy, Condition)
+3. 도메인 모델 (Entity)
+4. 단위 테스트
+```
+
+### 3. 타입 안전성 우선
+- **Money는 항상 BigDecimal 기반** - Int 리터럴 사용 금지
+- **Money 생성은 팩토리 메서드 사용**: `Money.of(1000L)`, `Money.zero()`
+- **BigDecimal 연산 시 명시적 변환**: `BigDecimal(percentage)`
+
+## 🚨 자주 발생하는 문제와 해결책
+
+### 문제 1: Value Class 상속 시도
+```kotlin
+// ❌ 잘못된 방법
+@JvmInline
+value class PromotionId(val value: String) : EntityId
+
+// ✅ 올바른 방법
+@JvmInline
+value class PromotionId(val value: String) {
+    init {
+        require(value.isNotBlank()) { "PromotionId cannot be blank" }
+    }
+}
+```
+
+### 문제 2: Money 타입 불일치
+```kotlin
+// ❌ 잘못된 방법
+Money(1000)  // Int 리터럴
+Money(0)     // Int 리터럴
+
+// ✅ 올바른 방법
+Money.of(1000L)  // Long 사용
+Money.zero()     // 0원 생성
+```
+
+### 문제 3: BigDecimal 연산 오류
+```kotlin
+// ❌ 잘못된 방법
+val result = (amount * percentage) / 100
+
+// ✅ 올바른 방법
+val result = (amount * BigDecimal(percentage)) / BigDecimal(100)
+```
+
+## 📋 구현 체크리스트
+
+### 도메인 모델 구현 전
+- [ ] 기존 값 객체 패턴 분석 완료
+- [ ] Money, EntityId 등 공통 타입 사용법 확인
+- [ ] 디렉토리 구조 계획 수립
+
+### 값 객체 구현 시
+- [ ] `@JvmInline value class` 사용
+- [ ] `init` 블록에서 유효성 검증
+- [ ] `companion object`에 팩토리 메서드 제공
+- [ ] `toString()` 오버라이드
+
+### 도메인 모델 구현 시
+- [ ] 모든 필수 필드 포함
+- [ ] 비즈니스 로직 메서드 구현
+- [ ] 불변성 보장 (data class 사용)
+- [ ] 업데이트 메서드에서 `updatedAt` 갱신
+
+### 테스트 작성 시
+- [ ] 각 클래스별 최소 5개 테스트 케이스
+- [ ] 정상 케이스와 예외 케이스 모두 포함
+- [ ] Money 생성 시 `Money.of()` 사용
+- [ ] BigDecimal 비교 시 `assertEquals` 사용
+
+## 🔧 코드 템플릿
+
+### 값 객체 템플릿
+```kotlin
+@JvmInline
+value class ExampleId(val value: String) {
+    init {
+        require(value.isNotBlank()) { "ExampleId cannot be blank" }
+    }
+    
+    companion object {
+        fun generate(): ExampleId = ExampleId(UUID.randomUUID().toString())
+        fun of(value: String): ExampleId = ExampleId(value)
+    }
+    
+    override fun toString(): String = value
+}
+```
+
+### Money 사용 템플릿
+```kotlin
+// Money 생성
+val amount = Money.of(10000L)
+val zero = Money.zero()
+
+// Money 연산
+val result = amount1 + amount2
+val multiplied = amount * BigDecimal(2)
+
+// BigDecimal 연산
+val percentage = (amount.amount * BigDecimal(20)) / BigDecimal(100)
+```
+
+### 도메인 모델 템플릿
+```kotlin
+data class Example(
+    val id: ExampleId,
+    val name: String,
+    val createdAt: LocalDateTime = LocalDateTime.now(),
+    val updatedAt: LocalDateTime = LocalDateTime.now()
+) {
+    init {
+        require(name.isNotBlank()) { "Name cannot be blank" }
+    }
+    
+    fun updateName(newName: String): Example {
+        return copy(
+            name = newName,
+            updatedAt = LocalDateTime.now()
+        )
+    }
+}
+```
+
+## 🎯 다음 구현 시 주의사항
+
+1. **기존 코드 패턴 먼저 분석** - 새로운 타입 사용 전 반드시 확인
+2. **Money는 BigDecimal 기반** - Int 리터럴 절대 사용 금지
+3. **Value class는 상속 불가** - 독립적인 값 객체로 구현
+4. **테스트는 Money.of() 사용** - 일관성 있는 테스트 작성
+5. **BigDecimal 연산 시 명시적 변환** - 타입 안전성 보장
+
+이 가이드라인을 따라 구현하면 타입 안전성과 일관성을 보장할 수 있습니다.
