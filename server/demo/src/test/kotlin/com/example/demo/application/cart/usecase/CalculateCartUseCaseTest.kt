@@ -4,10 +4,8 @@ import com.example.demo.application.common.dto.request.CalculateCartRequest
 import com.example.demo.application.common.dto.request.CartItemRequest
 import com.example.demo.application.common.dto.response.CalculateCartResponse
 import com.example.demo.application.common.dto.response.CartItemResponse
-import com.example.demo.application.common.dto.response.AppliedPromotionResponse
 import com.example.demo.application.common.port.CartRepository
 import com.example.demo.application.common.port.ProductRepository
-import com.example.demo.application.promotion.service.PromotionEngine
 import com.example.demo.domain.cart.model.Cart
 import com.example.demo.domain.cart.model.CartId
 import com.example.demo.domain.cart.model.CartItem
@@ -21,9 +19,6 @@ import com.example.demo.domain.user.model.User
 import com.example.demo.domain.user.model.UserId
 import com.example.demo.domain.user.valueobject.Email
 import com.example.demo.domain.user.valueobject.MembershipLevel
-import com.example.demo.domain.promotion.service.PromotionResult
-import com.example.demo.domain.promotion.service.AppliedPromotion
-import com.example.demo.domain.promotion.model.PromotionId
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -42,11 +37,10 @@ class CalculateCartUseCaseTest : FunSpec({
     
     val cartRepository = mockk<CartRepository>()
     val productRepository = mockk<ProductRepository>()
-    val promotionEngine = mockk<PromotionEngine>()
-    val calculateCartUseCase = CalculateCartUseCase(cartRepository, productRepository, promotionEngine)
+    val calculateCartUseCase = CalculateCartUseCase(cartRepository, productRepository)
     
     beforeEach {
-        clearMocks(cartRepository, productRepository, promotionEngine)
+        clearMocks(cartRepository, productRepository)
     }
     
     val sampleProduct = Product(
@@ -85,14 +79,6 @@ class CalculateCartUseCaseTest : FunSpec({
         createdAt = LocalDateTime.now()
     )
     
-    val vipUser = User(
-        id = UserId.of(2L),
-        email = Email("vip@example.com"),
-        membershipLevel = MembershipLevel.VIP,
-        isNewCustomer = false,
-        createdAt = LocalDateTime.now()
-    )
-    
     context("장바구니 계산 성공") {
         test("단일 아이템으로 장바구니를 계산할 수 있어야 한다") {
             // Given
@@ -103,16 +89,8 @@ class CalculateCartUseCaseTest : FunSpec({
                 )
             )
             
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("20000"),
-                totalDiscount = BigDecimal("0"),
-                finalAmount = BigDecimal("20000"),
-                appliedPromotions = emptyList()
-            )
-            
             every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
             every { cartRepository.findUserById(UserId.of(1L)) } returns sampleUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
             
             // When
             val result = calculateCartUseCase.execute(request)
@@ -132,7 +110,6 @@ class CalculateCartUseCaseTest : FunSpec({
             
             verify { productRepository.findById(ProductId.of(1L)) }
             verify { cartRepository.findUserById(UserId.of(1L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
         }
         
         test("여러 아이템으로 장바구니를 계산할 수 있어야 한다") {
@@ -145,17 +122,9 @@ class CalculateCartUseCaseTest : FunSpec({
                 )
             )
             
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("70000"),
-                totalDiscount = BigDecimal("0"),
-                finalAmount = BigDecimal("70000"),
-                appliedPromotions = emptyList()
-            )
-            
             every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
             every { productRepository.findById(ProductId.of(2L)) } returns expensiveProduct
             every { cartRepository.findUserById(UserId.of(1L)) } returns sampleUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
             
             // When
             val result = calculateCartUseCase.execute(request)
@@ -173,105 +142,6 @@ class CalculateCartUseCaseTest : FunSpec({
             verify { productRepository.findById(ProductId.of(1L)) }
             verify { productRepository.findById(ProductId.of(2L)) }
             verify { cartRepository.findUserById(UserId.of(1L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
-        }
-        
-        test("프로모션이 적용된 장바구니를 계산할 수 있어야 한다") {
-            // Given
-            val request = CalculateCartRequest(
-                userId = 2L,
-                items = listOf(
-                    CartItemRequest(productId = 1L, quantity = 1)
-                )
-            )
-            
-            val appliedPromotion = AppliedPromotion(
-                promotionId = 1L,
-                promotionName = "VIP 할인",
-                discountAmount = BigDecimal("1000")
-            )
-            
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("10000"),
-                totalDiscount = BigDecimal("1000"),
-                finalAmount = BigDecimal("9000"),
-                appliedPromotions = listOf(appliedPromotion)
-            )
-            
-            every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
-            every { cartRepository.findUserById(UserId.of(2L)) } returns vipUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
-            
-            // When
-            val result = calculateCartUseCase.execute(request)
-            
-            // Then
-            result.items.size shouldBe 1
-            result.subtotal shouldBe BigDecimal("10000")
-            result.totalDiscount shouldBe BigDecimal("1000")
-            result.finalAmount shouldBe BigDecimal("9000")
-            
-            result.appliedPromotions.size shouldBe 1
-            result.appliedPromotions[0].promotionId shouldBe 1L
-            result.appliedPromotions[0].promotionName shouldBe "VIP 할인"
-            result.appliedPromotions[0].discountAmount shouldBe BigDecimal("1000")
-            
-            verify { productRepository.findById(ProductId.of(1L)) }
-            verify { cartRepository.findUserById(UserId.of(2L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
-        }
-        
-        test("여러 프로모션이 적용된 장바구니를 계산할 수 있어야 한다") {
-            // Given
-            val request = CalculateCartRequest(
-                userId = 2L,
-                items = listOf(
-                    CartItemRequest(productId = 1L, quantity = 2),
-                    CartItemRequest(productId = 2L, quantity = 1)
-                )
-            )
-            
-            val appliedPromotions = listOf(
-                AppliedPromotion(
-                    promotionId = 1L,
-                    promotionName = "VIP 할인",
-                    discountAmount = BigDecimal("2000")
-                ),
-                AppliedPromotion(
-                    promotionId = 2L,
-                    promotionName = "대량 구매 할인",
-                    discountAmount = BigDecimal("5000")
-                )
-            )
-            
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("70000"),
-                totalDiscount = BigDecimal("7000"),
-                finalAmount = BigDecimal("63000"),
-                appliedPromotions = appliedPromotions
-            )
-            
-            every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
-            every { productRepository.findById(ProductId.of(2L)) } returns expensiveProduct
-            every { cartRepository.findUserById(UserId.of(2L)) } returns vipUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
-            
-            // When
-            val result = calculateCartUseCase.execute(request)
-            
-            // Then
-            result.subtotal shouldBe BigDecimal("70000")
-            result.totalDiscount shouldBe BigDecimal("7000")
-            result.finalAmount shouldBe BigDecimal("63000")
-            
-            result.appliedPromotions.size shouldBe 2
-            result.appliedPromotions[0].promotionName shouldBe "VIP 할인"
-            result.appliedPromotions[1].promotionName shouldBe "대량 구매 할인"
-            
-            verify { productRepository.findById(ProductId.of(1L)) }
-            verify { productRepository.findById(ProductId.of(2L)) }
-            verify { cartRepository.findUserById(UserId.of(2L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
         }
     }
     
@@ -443,16 +313,8 @@ class CalculateCartUseCaseTest : FunSpec({
                 )
             )
             
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("10000"),
-                totalDiscount = BigDecimal("0"),
-                finalAmount = BigDecimal("10000"),
-                appliedPromotions = emptyList()
-            )
-            
             every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
             every { cartRepository.findUserById(UserId.of(1L)) } returns sampleUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
             
             // When
             val result = calculateCartUseCase.execute(request)
@@ -463,7 +325,6 @@ class CalculateCartUseCaseTest : FunSpec({
             
             verify { productRepository.findById(ProductId.of(1L)) }
             verify { cartRepository.findUserById(UserId.of(1L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
         }
         
         test("최대 수량으로 장바구니를 계산할 수 있어야 한다") {
@@ -475,16 +336,8 @@ class CalculateCartUseCaseTest : FunSpec({
                 )
             )
             
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("1000000"),
-                totalDiscount = BigDecimal("0"),
-                finalAmount = BigDecimal("1000000"),
-                appliedPromotions = emptyList()
-            )
-            
             every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
             every { cartRepository.findUserById(UserId.of(1L)) } returns sampleUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
             
             // When
             val result = calculateCartUseCase.execute(request)
@@ -495,7 +348,6 @@ class CalculateCartUseCaseTest : FunSpec({
             
             verify { productRepository.findById(ProductId.of(1L)) }
             verify { cartRepository.findUserById(UserId.of(1L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
         }
         
         test("0 ID로 상품 조회 시 EntityId 검증 예외가 발생해야 한다") {
@@ -544,20 +396,12 @@ class CalculateCartUseCaseTest : FunSpec({
                 items = items
             )
             
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("50000"),
-                totalDiscount = BigDecimal("0"),
-                finalAmount = BigDecimal("50000"),
-                appliedPromotions = emptyList()
-            )
-            
             every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
             every { productRepository.findById(ProductId.of(2L)) } returns sampleProduct
             every { productRepository.findById(ProductId.of(3L)) } returns sampleProduct
             every { productRepository.findById(ProductId.of(4L)) } returns sampleProduct
             every { productRepository.findById(ProductId.of(5L)) } returns sampleProduct
             every { cartRepository.findUserById(UserId.of(1L)) } returns sampleUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
             
             // When
             val result = calculateCartUseCase.execute(request)
@@ -573,36 +417,6 @@ class CalculateCartUseCaseTest : FunSpec({
             verify { productRepository.findById(ProductId.of(4L)) }
             verify { productRepository.findById(ProductId.of(5L)) }
             verify { cartRepository.findUserById(UserId.of(1L)) }
-            verify { promotionEngine.applyPromotions(any(), any()) }
-        }
-    }
-    
-    context("프로모션 엔진 연동 테스트") {
-        test("프로모션 엔진에 올바른 파라미터가 전달되어야 한다") {
-            // Given
-            val request = CalculateCartRequest(
-                userId = 2L,
-                items = listOf(
-                    CartItemRequest(productId = 1L, quantity = 2)
-                )
-            )
-            
-            val promotionResult = PromotionResult(
-                subtotal = BigDecimal("20000"),
-                totalDiscount = BigDecimal("0"),
-                finalAmount = BigDecimal("20000"),
-                appliedPromotions = emptyList()
-            )
-            
-            every { productRepository.findById(ProductId.of(1L)) } returns sampleProduct
-            every { cartRepository.findUserById(UserId.of(2L)) } returns vipUser
-            every { promotionEngine.applyPromotions(any(), any()) } returns promotionResult
-            
-            // When
-            calculateCartUseCase.execute(request)
-            
-            // Then
-            verify { promotionEngine.applyPromotions(any(), vipUser) }
         }
     }
 })

@@ -24,44 +24,6 @@ data class User(
     val createdAt: LocalDateTime
 ) {
     
-    /**
-     * 프로모션 자격 검증
-     * 
-     * @param requiredLevel 필요한 최소 회원 등급
-     * @return 프로모션 적용 가능 여부
-     */
-    fun isEligibleForPromotion(requiredLevel: MembershipLevel?): Boolean {
-        return requiredLevel?.let { targetLevel ->
-            membershipLevel.isHigherThanOrEqualTo(targetLevel)
-        } ?: true
-    }
-    
-    /**
-     * 신규 고객 전용 프로모션 자격 검증
-     * 
-     * @return 신규 고객 프로모션 적용 가능 여부
-     */
-    fun isEligibleForNewCustomerPromotion(): Boolean {
-        return isNewCustomer
-    }
-    
-    /**
-     * VIP 이상 회원 프로모션 자격 검증
-     * 
-     * @return VIP 이상 프로모션 적용 가능 여부
-     */
-    fun isEligibleForVipPromotion(): Boolean {
-        return membershipLevel.isVipOrHigher()
-    }
-    
-    /**
-     * 프리미엄 회원 프로모션 자격 검증
-     * 
-     * @return 프리미엄 프로모션 적용 가능 여부
-     */
-    fun isEligibleForPremiumPromotion(): Boolean {
-        return membershipLevel.isPremium()
-    }
     
     /**
      * 회원 등급 업그레이드

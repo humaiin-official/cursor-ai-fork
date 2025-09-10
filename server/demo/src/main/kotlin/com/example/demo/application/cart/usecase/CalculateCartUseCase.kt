@@ -5,7 +5,6 @@ import com.example.demo.application.common.dto.response.CalculateCartResponse
 import com.example.demo.application.common.dto.response.CartItemResponse
 import com.example.demo.application.common.port.CartRepository
 import com.example.demo.application.common.port.ProductRepository
-import com.example.demo.application.promotion.service.PromotionEngine
 import com.example.demo.domain.cart.model.Cart
 import com.example.demo.domain.cart.model.CartId
 import com.example.demo.domain.cart.model.CartItem
@@ -18,13 +17,12 @@ import java.time.LocalDateTime
 
 /**
  * 장바구니 계산 유스케이스
- * 장바구니 아이템들의 총액을 계산하고 프로모션을 적용합니다.
+ * 장바구니 아이템들의 총액을 계산합니다.
  */
 @Component
 class CalculateCartUseCase(
     private val cartRepository: CartRepository,
-    private val productRepository: ProductRepository,
-    private val promotionEngine: PromotionEngine
+    private val productRepository: ProductRepository
 ) {
     
     /**
@@ -45,14 +43,11 @@ class CalculateCartUseCase(
             updatedAt = LocalDateTime.now()
         )
         
-        // 3. 사용자 정보 조회
-        val user = cartRepository.findUserById(UserId.of(request.userId))
+        // 3. 사용자 정보 조회 (검증용)
+        cartRepository.findUserById(UserId.of(request.userId))
             ?: throw IllegalArgumentException("사용자를 찾을 수 없습니다: ${request.userId}")
         
-        // 4. 프로모션 적용
-        val promotionResult = promotionEngine.applyPromotions(cart, user)
-        
-        // 5. 응답 생성
+        // 4. 응답 생성
         return CalculateCartResponse(
             items = cartItems.map { item ->
                 CartItemResponse(
@@ -64,15 +59,9 @@ class CalculateCartUseCase(
                 )
             },
             subtotal = cart.totalAmount.amount,
-            totalDiscount = promotionResult.totalDiscount,
-            finalAmount = promotionResult.finalAmount,
-            appliedPromotions = promotionResult.appliedPromotions.map { appliedPromotion ->
-                com.example.demo.application.common.dto.response.AppliedPromotionResponse(
-                    promotionId = appliedPromotion.promotionId,
-                    promotionName = appliedPromotion.promotionName,
-                    discountAmount = appliedPromotion.discountAmount
-                )
-            }
+            totalDiscount = java.math.BigDecimal.ZERO,
+            finalAmount = cart.totalAmount.amount,
+            appliedPromotions = emptyList()
         )
     }
     

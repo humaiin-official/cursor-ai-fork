@@ -6,7 +6,6 @@ import com.example.demo.application.common.dto.request.CartItemRequest
 import com.example.demo.application.common.dto.response.CalculateCartResponse
 import com.example.demo.application.common.dto.response.ValidateCartResponse
 import com.example.demo.application.common.dto.response.CartItemResponse
-import com.example.demo.application.common.dto.response.AppliedPromotionResponse
 import com.example.demo.application.cart.usecase.CalculateCartUseCase
 import com.example.demo.application.cart.usecase.ValidateCartUseCase
 import io.kotest.assertions.throwables.shouldThrow
@@ -56,13 +55,7 @@ class CartServiceTest : FunSpec({
         subtotal = BigDecimal("20000"),
         totalDiscount = BigDecimal("1000"),
         finalAmount = BigDecimal("19000"),
-        appliedPromotions = listOf(
-            AppliedPromotionResponse(
-                promotionId = 1L,
-                promotionName = "테스트 프로모션",
-                discountAmount = BigDecimal("1000")
-            )
-        )
+        appliedPromotions = emptyList()
     )
     
     val sampleValidateResponse = ValidateCartResponse(
@@ -91,10 +84,7 @@ class CartServiceTest : FunSpec({
             result.totalDiscount shouldBe BigDecimal("1000")
             result.finalAmount shouldBe BigDecimal("19000")
             
-            result.appliedPromotions.size shouldBe 1
-            result.appliedPromotions[0].promotionId shouldBe 1L
-            result.appliedPromotions[0].promotionName shouldBe "테스트 프로모션"
-            result.appliedPromotions[0].discountAmount shouldBe BigDecimal("1000")
+            result.appliedPromotions shouldBe emptyList()
             
             verify { calculateCartUseCase.execute(sampleCalculateRequest) }
         }
@@ -146,43 +136,6 @@ class CartServiceTest : FunSpec({
             verify { calculateCartUseCase.execute(multipleItemsRequest) }
         }
         
-        test("프로모션이 적용된 장바구니 총액을 계산할 수 있어야 한다") {
-            // Given
-            val promotionResponse = CalculateCartResponse(
-                items = listOf(sampleCartItemResponse),
-                subtotal = BigDecimal("20000"),
-                totalDiscount = BigDecimal("5000"),
-                finalAmount = BigDecimal("15000"),
-                appliedPromotions = listOf(
-                    AppliedPromotionResponse(
-                        promotionId = 1L,
-                        promotionName = "VIP 할인",
-                        discountAmount = BigDecimal("3000")
-                    ),
-                    AppliedPromotionResponse(
-                        promotionId = 2L,
-                        promotionName = "대량 구매 할인",
-                        discountAmount = BigDecimal("2000")
-                    )
-                )
-            )
-            
-            every { calculateCartUseCase.execute(sampleCalculateRequest) } returns promotionResponse
-            
-            // When
-            val result = cartService.calculateCartTotal(sampleCalculateRequest)
-            
-            // Then
-            result.subtotal shouldBe BigDecimal("20000")
-            result.totalDiscount shouldBe BigDecimal("5000")
-            result.finalAmount shouldBe BigDecimal("15000")
-            
-            result.appliedPromotions.size shouldBe 2
-            result.appliedPromotions[0].promotionName shouldBe "VIP 할인"
-            result.appliedPromotions[1].promotionName shouldBe "대량 구매 할인"
-            
-            verify { calculateCartUseCase.execute(sampleCalculateRequest) }
-        }
     }
     
     context("장바구니 검증") {
@@ -318,39 +271,6 @@ class CartServiceTest : FunSpec({
             verify(exactly = 0) { calculateCartUseCase.execute(any()) }
         }
         
-        test("검증 통과 후 프로모션이 적용된 장바구니를 계산할 수 있어야 한다") {
-            // Given
-            val promotionResponse = CalculateCartResponse(
-                items = listOf(sampleCartItemResponse),
-                subtotal = BigDecimal("20000"),
-                totalDiscount = BigDecimal("3000"),
-                finalAmount = BigDecimal("17000"),
-                appliedPromotions = listOf(
-                    AppliedPromotionResponse(
-                        promotionId = 1L,
-                        promotionName = "특별 할인",
-                        discountAmount = BigDecimal("3000")
-                    )
-                )
-            )
-            
-            every { validateCartUseCase.execute(any()) } returns sampleValidateResponse
-            every { calculateCartUseCase.execute(sampleCalculateRequest) } returns promotionResponse
-            
-            // When
-            val result = cartService.validateAndCalculateCart(sampleCalculateRequest)
-            
-            // Then
-            result.subtotal shouldBe BigDecimal("20000")
-            result.totalDiscount shouldBe BigDecimal("3000")
-            result.finalAmount shouldBe BigDecimal("17000")
-            
-            result.appliedPromotions.size shouldBe 1
-            result.appliedPromotions[0].promotionName shouldBe "특별 할인"
-            
-            verify { validateCartUseCase.execute(any()) }
-            verify { calculateCartUseCase.execute(sampleCalculateRequest) }
-        }
     }
     
     context("서비스 조합 테스트") {

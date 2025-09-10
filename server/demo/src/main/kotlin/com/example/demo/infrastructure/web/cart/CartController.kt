@@ -21,11 +21,11 @@ class CartController(
 ) {
     
     /**
-     * 장바구니 총액 계산 (프로모션 적용)
-     * POST /api/cart/calculate-with-promotions
+     * 장바구니 총액 계산
+     * POST /api/cart/calculate
      */
-    @PostMapping("/calculate-with-promotions")
-    fun calculateCartWithPromotions(@RequestBody request: CartRequest): ResponseEntity<CartResponse> {
+    @PostMapping("/calculate")
+    fun calculateCart(@RequestBody request: CartRequest): ResponseEntity<CartResponse> {
         val useCaseRequest = cartWebMapper.toCalculateCartRequest(request)
         val useCaseResponse = calculateCartUseCase.execute(useCaseRequest)
         val response = cartWebMapper.toCartResponse(useCaseResponse)
