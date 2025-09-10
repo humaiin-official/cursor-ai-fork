@@ -33,3 +33,24 @@ data class AppliedPromotionWebResponse(
     val promotionName: String,
     val discountAmount: BigDecimal
 )
+
+/**
+ * 프로모션을 적용한 장바구니 웹 응답 DTO
+ */
+data class CartWithPromotionWebResponse(
+    val items: List<CartItemWebResponse>,
+    val subtotal: BigDecimal,
+    val totalDiscount: BigDecimal,
+    val finalAmount: BigDecimal,
+    val appliedPromotions: List<AppliedPromotionDetailWebResponse>
+)
+
+/**
+ * 적용된 프로모션 상세 웹 응답 DTO
+ */
+data class AppliedPromotionDetailWebResponse(
+    val promotionId: String,
+    val promotionName: String,
+    val discountAmount: BigDecimal,
+    val description: String
+)

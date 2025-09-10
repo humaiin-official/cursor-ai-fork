@@ -9,6 +9,15 @@ data class CartRequest(
 )
 
 /**
+ * 프로모션을 적용한 장바구니 웹 요청 DTO
+ */
+data class CartWithPromotionWebRequest(
+    val userId: Long,
+    val items: List<CartItemWebRequest>,
+    val promotionIds: List<String> = emptyList()
+)
+
+/**
  * 장바구니 아이템 웹 요청 DTO
  */
 data class CartItemWebRequest(

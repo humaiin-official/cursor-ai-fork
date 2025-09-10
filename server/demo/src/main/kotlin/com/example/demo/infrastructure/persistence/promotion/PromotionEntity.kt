@@ -1,5 +1,11 @@
 package com.example.demo.infrastructure.persistence.promotion
 
+import com.example.demo.domain.promotion.model.Promotion
+import com.example.demo.domain.promotion.model.PromotionId
+import com.example.demo.domain.promotion.valueobject.*
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.KotlinModule
+import com.fasterxml.jackson.module.kotlin.readValue
 import jakarta.persistence.*
 import java.time.LocalDateTime
 
@@ -146,6 +152,26 @@ data class PromotionEntity(
     }
     
     /**
+     * 도메인 모델로 변환
+     */
+    fun toDomain(): Promotion {
+        val objectMapper = ObjectMapper().registerModule(KotlinModule.Builder().build())
+        
+        return Promotion(
+            id = PromotionId.of(promotionId),
+            name = name,
+            description = description ?: "",
+            type = PromotionType.valueOf(type),
+            discountPolicy = objectMapper.readValue(discountPolicy),
+            conditions = objectMapper.readValue(conditions),
+            priority = Priority.values().find { it.value == priority } ?: Priority.MEDIUM,
+            isActive = isActive,
+            validFrom = validFrom,
+            validTo = validTo
+        )
+    }
+    
+    /**
      * 엔티티를 문자열로 변환
      */
     override fun toString(): String {
@@ -153,6 +179,29 @@ data class PromotionEntity(
     }
     
     companion object {
+        private val objectMapper = ObjectMapper().registerModule(KotlinModule.Builder().build())
+        
+        /**
+         * 도메인 모델에서 엔티티 생성
+         */
+        fun fromDomain(promotion: Promotion): PromotionEntity {
+            return PromotionEntity(
+                id = null,
+                promotionId = promotion.id.value,
+                name = promotion.name,
+                description = promotion.description,
+                type = promotion.type.name,
+                discountPolicy = objectMapper.writeValueAsString(promotion.discountPolicy),
+                conditions = objectMapper.writeValueAsString(promotion.conditions),
+                priority = promotion.priority.value,
+                isActive = promotion.isActive,
+                validFrom = promotion.validFrom,
+                validTo = promotion.validTo,
+                createdAt = LocalDateTime.now(),
+                updatedAt = LocalDateTime.now()
+            )
+        }
+        
         /**
          * 새로운 프로모션 엔티티 생성
          */
