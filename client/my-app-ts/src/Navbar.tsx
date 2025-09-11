@@ -29,6 +29,14 @@ const Navbar: React.FC = () => {
             <span className="link-icon">👋</span>
             <span className="link-text">Hello</span>
           </Link>
+          
+          <Link 
+            to="/products" 
+            className={`navbar-link ${location.pathname === '/products' ? 'active' : ''}`}
+          >
+            <span className="link-icon">🛍️</span>
+            <span className="link-text">상품목록</span>
+          </Link>
         </div>
       </div>
     </nav>
