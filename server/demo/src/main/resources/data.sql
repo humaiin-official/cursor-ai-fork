@@ -106,7 +106,7 @@ INSERT INTO promotions (
     created_at, updated_at
 ) VALUES (
     2, '블랙프라이데이 1+1', '블랙프라이데이 이벤트 1+1 프로모션', 'BUY_ONE_GET_ONE', 1, true,
-    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7' DAY, false, 50.00,
+    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '7' DAY, false, 5.00,
     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 );
 
